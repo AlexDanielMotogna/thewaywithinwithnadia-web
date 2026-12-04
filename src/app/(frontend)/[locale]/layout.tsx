@@ -4,6 +4,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { routing } from "@/i18n/routing";
 import { fontVariables } from "@/lib/fonts";
+import { MusicPlayerSlot } from "@/modules/audio";
 import { Footer, SiteHeader } from "@/modules/content";
 import "../../globals.css";
 
@@ -36,6 +37,7 @@ export default async function RootLayout({
             {children}
           </div>
           <Footer />
+          <MusicPlayerSlot />
         </NextIntlClientProvider>
       </body>
     </html>

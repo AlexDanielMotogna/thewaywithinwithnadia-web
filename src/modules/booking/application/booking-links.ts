@@ -2,6 +2,7 @@ import "server-only";
 import { getPathname } from "@/i18n/navigation";
 import { env } from "@/lib/env";
 import { createManageToken } from "@/modules/booking/application/manage-token";
+import { createRoomToken } from "@/modules/booking/application/room-token";
 import type { EmailLocale } from "@/modules/booking/application/booking-emails";
 
 // Absolute links for emails, built from the localized pathnames (no
@@ -31,4 +32,28 @@ export function adminBookingUrl(bookingId: number): string {
   return absolute(
     `/admin/collections/bookings/${String(bookingId)}`,
   ).toString();
+}
+
+/** The client's private session-room link (Phase 11). */
+export function sessionRoomUrl(
+  booking: {
+    id: number;
+    startsAt: Date;
+    durationMin: number;
+    locale: EmailLocale;
+  },
+  secret: string,
+): string {
+  const url = absolute(
+    getPathname({ href: "/session", locale: booking.locale }),
+  );
+  url.searchParams.set("token", createRoomToken(booking, secret));
+  return url.toString();
+}
+
+/** Nadia's side of the same room; only works while logged in to the admin. */
+export function hostRoomUrl(bookingId: number, locale: EmailLocale): string {
+  const url = absolute(getPathname({ href: "/session", locale }));
+  url.searchParams.set("booking", String(bookingId));
+  return url.toString();
 }

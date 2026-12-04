@@ -1,4 +1,8 @@
 import type { CollectionConfig } from "payload";
+import {
+  revalidateSiteAfterChange,
+  revalidateSiteAfterDelete,
+} from "@/payload/hooks/revalidate-site";
 
 import { Cta } from "@/payload/blocks/Cta";
 import { Hero } from "@/payload/blocks/Hero";
@@ -10,6 +14,10 @@ import { TextImage } from "@/payload/blocks/TextImage";
 
 export const Pages: CollectionConfig = {
   slug: "pages",
+  hooks: {
+    afterChange: [revalidateSiteAfterChange],
+    afterDelete: [revalidateSiteAfterDelete],
+  },
   admin: {
     useAsTitle: "title",
   },

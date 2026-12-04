@@ -111,16 +111,17 @@ Not yet done (deferred, noted in PENDING.md): actually creating the first admin 
 - [x] Connection from the admin: Payload global `calendar-connection` with Connect / Reconnect / Disconnect (OAuth endpoints on the global, signed `state` + HttpOnly cookie against CSRF, least-privilege scopes `calendar.events` + `calendar.freebusy`, refusal if the calendar scopes were unticked). Refresh token sealed with AES-256-GCM (`lib/secret-box`), field unreadable via API/admin. Revoked token → status `needs_reconnect`, calendar calls fail visibly so jobs retry instead of writing fake events. Dashboard notice whenever it is not connected. Verified live: 401 without session, forged state rejected, denied consent changes nothing, token absent from the global's JSON
 - [x] Calendar event removal runs as an idempotent, retried job (`removeBookingCalendarEvent`) queued from a Bookings `afterChange` hook whenever a booking stops being active, so admin cancellations get it too. Side-effect jobs now throw on failure and retry (BUGS.md 2026-10-28). Verified live against Supabase
 - [x] _(2026-11-20)_ Admin paths synced too: which jobs a booking write needs is one pure function (`domain/side-effect-jobs.ts`), queued by the Bookings `afterChange`/`afterDelete` hooks (`payload/hooks/queue-booking-jobs.ts`). Bookings created in the admin now get their calendar event + client email (no "new booking" email to Nadia); deleted bookings get their event removed; **completed / no-show no longer delete the event** (only cancelled / rescheduled do, `removesCalendarEvent`). Integration test `tests/integration/booking-jobs.test.ts` written, not yet run (Docker was off)
+- [x] _(2026-11-20)_ Online confirmations wait for the Meet link: the job retries `createEvent` (fixed event id → 409 → existing event) until the link exists; the client email is held up to `MEETING_LINK_WAIT_MIN` (10 min, `domain/confirmation-timing.ts`), then sent without the link, plus a "Video link missing" email to Nadia
 - [ ] Google → app sync (PENDING.md #37)
 
 ## Phase 7 — Consent, analytics, music
 
 - [ ] Cookie/consent gate + Consent Mode v2
 - [ ] `track()` typed event union, no-op until consent
-- [ ] Audio controller singleton (`useSyncExternalStore`), gesture-gated start
-- [ ] Persistent playback across route/locale changes
-- [ ] Feature flag `SiteSettings.music.enabled` (OFF until licensing resolved — PENDING.md #6)
-- [ ] _(Nadia meeting 2026-10-16)_ The controller must also run in "remote-controlled" mode for the Session room (Phase 11): same singleton, state driven by the room's realtime channel instead of local clicks. Spotify was dropped as the source (PENDING.md #24).
+- [x] Audio controller singleton (`useSyncExternalStore`), gesture-gated start (`src/modules/audio`)
+- [x] Persistent playback across route/locale changes (verified in the browser, desktop + mobile)
+- [x] Feature flag `SiteSettings.music.enabled` + audio upload. Currently ON in dev with a self-generated **test track** (`pnpm payload:seed-test-music`, `-- --off` to switch off); real track waits on licensing — PENDING.md #6
+- [x] _(Nadia meeting 2026-10-16)_ Session room music: built as its own player in `modules/booking/ui/room-player.tsx` instead of reusing the background singleton (different source and rules); the background player pauses and hides on `/session`. Spotify was dropped as the source (PENDING.md #24).
 
 ## Phase 8 — Accessibility, performance, mobile hardening
 
@@ -163,13 +164,13 @@ below exist only in `/admin`, for Nadia. Supersedes the "online payments" idea i
 Nadia sends the client a link to a page on our website. In that page there is a live session
 with the client: Nadia's written information plus music that Nadia controls.
 
-- [ ] `Sessions` in the admin: Nadia creates a session (linked to a booking, or standalone — PENDING.md #25), writes its content (localized rich text: welcome, practice outline, notes), picks a playlist
-- [ ] Private link `/[locale]/session/<signed-token>` sent by email; no client login, token expires after the session, `noindex`
-- [ ] **Music library**: tracks uploaded by Nadia as audio files in the storage bucket (metadata in a Payload `Tracks` collection: title, artist, file, licence/source field). Not Spotify. Not publicly reachable: files served only to holders of a valid session token. Licence question → PENDING.md #24
-- [ ] Synced playback: both browsers play the file locally; Nadia's controls (play, pause, next track, volume) broadcast the state (track, playing, position, timestamp) over a realtime channel (Supabase Realtime broadcast, already our EU processor, or SSE from the Railway app). Late joiners sync to the current position.
-- [ ] Shared controls: **both Nadia and the client can play/pause**, and a pause by either one pauses for both (Alex, 2026-10-18). Track choice and volume for the room: Nadia. Each side keeps its own local mute/volume.
-- [ ] Autoplay rule still applies: the client presses a "Join session" button first (browser gesture, LEGAL.md §3.2 music player rules), controls are real `<button>`s
-- [ ] Video call, first release: **Google Meet in its own tab**, opened from a "Join video call" button in the room (Google Meet cannot be embedded in another page). The room code keeps a `VideoProvider` boundary so an embedded call (e.g. Whereby Embedded or Jitsi/8x8, both embeddable) can be added later without rewriting the room. Decision pending Alex's OK (PENDING.md #24c)
+- [x] _(2026-12-04, Alex: "music comes with every session")_ **Every booking has a room automatically** — no separate `Sessions` collection. Global `Session room` (default playlist + localized welcome text) and, per booking, `roomNotes` + optional `roomPlaylist`. Admin booking page shows "Open session room" (host) and the client's link. Standalone/group rooms still open (PENDING.md #25)
+- [x] Private link `/[locale]/session?token=…` in the confirmation email; no client login, token expires 2 h after the session ends (`room-token.ts`), `noindex`. Nadia opens `?booking=<id>` while logged in to the admin (host role)
+- [x] **Music library**: `Tracks` upload collection (title, artist, source/licence) in the S3 bucket. Files are served only to admins or with a valid room token (`?room=`), verified in the collection's read access. Three generated test tones seeded as the default playlist (`pnpm payload:seed-test-music`). Licence question → PENDING.md #24
+- [x] Synced playback via **SSE from our own app** (`/api/session-room/[booking]`, GET stream + POST commands; no new processor). State = track, playing, position anchored to the server clock; pure `domain/room-playback.ts`. Late joiners sync; drift re-aligned every 5 s. In-memory hub → single instance only (PENDING.md #14); after a restart the room starts paused at track 1. Verified with two browsers (play/pause both ways, late join, guest `next` → 403, file without token → 403)
+- [x] Shared controls: both can play/pause (pauses for both); previous/next/track list only for Nadia. Mute/volume are local on each device — there is no shared room volume (simpler, and each person's speakers differ)
+- [x] Autoplay rule: "Join the session" button first (browser gesture), real `<button>`s with labels; the site's background music stops and hides on the room page
+- [x] Video call, first release: "Join the video call" button in the room opens the booking's Google Meet link in a new tab (Meet cannot be embedded). The `VideoProvider` boundary for an embedded call is **not** built yet — add it when/if an embeddable provider is chosen (PENDING.md #24c, still needs Alex's OK)
 
 ## Website experience _(Nadia meeting 2026-10-16)_
 

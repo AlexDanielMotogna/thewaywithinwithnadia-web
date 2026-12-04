@@ -44,3 +44,13 @@ export const rescheduleManagedBookingInputSchema =
   manageBookingInputSchema.extend({
     newStartsAt: z.iso.datetime(),
   });
+
+// Session room commands (Phase 11), as posted by the room page.
+export const roomCommandSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("play") }),
+  z.object({ type: z.literal("pause") }),
+  z.object({ type: z.literal("next") }),
+  z.object({ type: z.literal("previous") }),
+  z.object({ type: z.literal("select"), trackIndex: z.number().int().min(0) }),
+  z.object({ type: z.literal("ended"), trackIndex: z.number().int().min(0) }),
+]);

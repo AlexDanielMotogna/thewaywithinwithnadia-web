@@ -12,6 +12,10 @@ export default defineConfig({
     testTimeout: 60_000,
     hookTimeout: 180_000,
     fileParallelism: false,
+    // next-intl imports `next/navigation` without an extension, which
+    // Node's ESM loader cannot resolve outside Next; inlining lets Vite
+    // resolve it (needed by use cases that build localized email links).
+    server: { deps: { inline: ["next-intl"] } },
   },
   resolve: {
     alias: {

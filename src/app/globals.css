@@ -79,6 +79,8 @@
 html {
   /* Keeps focused/anchored content clear of the sticky header (WCAG 2.4.11). */
   scroll-padding-top: 6rem;
+  /* …and clear of the fixed music control in the bottom-right corner. */
+  scroll-padding-bottom: 5rem;
 }
 
 body {

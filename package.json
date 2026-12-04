@@ -25,6 +25,7 @@
     "payload:seed": "node --env-file=.env.local scripts/run-payload.mjs run scripts/seed.ts",
     "payload:seed-pages": "node --env-file=.env.local scripts/run-payload.mjs run scripts/seed-pages.ts",
     "payload:attach-media": "node --env-file=.env.local scripts/run-payload.mjs run scripts/attach-media.ts",
+    "payload:seed-test-music": "node --env-file=.env.local scripts/run-payload.mjs run scripts/seed-test-music.ts",
     "test:e2e": "node --env-file=.env.local node_modules/@playwright/test/cli.js test"
   },
   "dependencies": {

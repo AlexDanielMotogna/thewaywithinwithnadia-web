@@ -75,6 +75,8 @@ function sessionLines(facts: BookingEmailFacts): string[] {
 export function clientConfirmationEmail(input: {
   facts: BookingEmailFacts;
   manageUrl: string;
+  /** Private session-room link (Phase 11): Nadia's notes + shared music. */
+  roomUrl: string;
   changeNoticeHours: number;
   ownerEmail: string | null;
 }): MailMessage {
@@ -95,6 +97,8 @@ export function clientConfirmationEmail(input: {
     "",
     ...sessionLines(facts),
     ...meeting,
+    "",
+    t("room", { url: input.roomUrl }),
     "",
     t("manage", { url: input.manageUrl }),
     ...(input.changeNoticeHours > 0
@@ -176,6 +180,35 @@ export function ownerNewBookingEmail(input: {
   return {
     to: input.ownerEmail,
     subject: t("ownerNewSubject", {
+      service: facts.serviceName,
+      name: facts.clientName,
+    }),
+    text: lines.join("\n"),
+    replyTo: facts.clientEmail,
+  };
+}
+
+// Sent when an online session's confirmation went out without a video link
+// because Google never produced one in time (confirmation-timing.ts).
+export function ownerMeetingLinkMissingEmail(input: {
+  facts: BookingEmailFacts;
+  ownerEmail: string;
+  adminUrl: string;
+}): MailMessage {
+  const { facts } = input;
+  const t = translator("en");
+  const lines = [
+    t("ownerMeetingMissingIntro"),
+    "",
+    ...sessionLines({ ...facts, locale: "en" }),
+    "",
+    ...ownerClientLines(facts),
+    "",
+    t("ownerAdmin", { url: input.adminUrl }),
+  ];
+  return {
+    to: input.ownerEmail,
+    subject: t("ownerMeetingMissingSubject", {
       service: facts.serviceName,
       name: facts.clientName,
     }),
