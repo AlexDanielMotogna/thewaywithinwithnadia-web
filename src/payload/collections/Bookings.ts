@@ -1,9 +1,40 @@
-import type { CollectionConfig } from "payload";
+import type { CollectionConfig, Validate } from "payload";
+import { checkStartTime } from "@/modules/booking/pure";
 import { enforceBookingStatus } from "@/payload/hooks/enforce-booking-status";
 import {
   queueBookingJobsAfterChange,
   queueBookingJobsAfterDelete,
 } from "@/payload/hooks/queue-booking-jobs";
+
+function toDate(value: Date | string | null | undefined): Date | null {
+  return value ? new Date(value) : null;
+}
+
+// Runs on every write, admin and website alike (the website only offers
+// future slots, so it never trips).
+const validateStartsAt: Validate<Date | string> = (
+  value,
+  { previousValue },
+) => {
+  const startsAt = toDate(value);
+  if (!startsAt) return "Choose a date and time.";
+  const checked = checkStartTime({
+    startsAt,
+    previous: toDate(previousValue),
+    now: new Date(),
+  });
+  if (checked.ok) return true;
+  switch (checked.error) {
+    case "in_the_past":
+      return "This time has already passed. Choose a time in the future.";
+    case "invalid":
+      return "Choose a valid date and time.";
+    default: {
+      const unhandled: never = checked.error;
+      return String(unhandled);
+    }
+  }
+};
 
 // Status set matches the state machine in ENGINEERING.md §5.4. The
 // `beforeChange` guard runs the same state machine on every write, admin
@@ -43,6 +74,7 @@ export const Bookings: CollectionConfig = {
       name: "startsAt",
       type: "date",
       required: true,
+      validate: validateStartsAt,
       admin: {
         // Payload's default picker is day-only: the time could not be set.
         date: {
@@ -51,8 +83,8 @@ export const Bookings: CollectionConfig = {
           displayFormat: "d MMM yyyy, HH:mm",
         },
         description:
-          "Shown in your browser's timezone. Changing it moves the Google " +
-          "Calendar event too.",
+          "Shown in your browser's timezone. Cannot be set to a time that " +
+          "has already passed.",
       },
     },
     {

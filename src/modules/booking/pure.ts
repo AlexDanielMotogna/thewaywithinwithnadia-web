@@ -20,3 +20,7 @@ export {
   readRoomToken,
   roomClosesAt,
 } from "@/modules/booking/application/room-token";
+export {
+  checkStartTime,
+  type StartTimeError,
+} from "@/modules/booking/domain/start-time";
