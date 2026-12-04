@@ -16,4 +16,7 @@ export {
 } from "@/modules/booking/domain/side-effect-jobs";
 export { MEETING_LINK_WAIT_MIN } from "@/modules/booking/domain/confirmation-timing";
 export { BOOKING_USE_CASE_CONTEXT } from "@/modules/booking/infrastructure/use-case-context";
-export { readRoomToken } from "@/modules/booking/application/room-token";
+export {
+  readRoomToken,
+  roomClosesAt,
+} from "@/modules/booking/application/room-token";

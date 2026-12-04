@@ -1,5 +1,6 @@
 import type { UIFieldServerProps } from "payload";
 import { hostRoomUrl, sessionRoomUrl } from "@/modules/booking";
+import { roomClosesAt } from "@/modules/booking/pure";
 
 const box = {
   border: "1px solid var(--theme-elevation-150)",
@@ -10,6 +11,11 @@ const box = {
   flexDirection: "column",
   gap: "0.75rem",
 } as const;
+
+/** Read at request time: this admin field is rendered per request. */
+function hasPassed(moment: Date): boolean {
+  return moment.getTime() <= Date.now();
+}
 
 /**
  * On each booking: open the session room as host, and the client's own
@@ -32,10 +38,16 @@ export async function SessionRoomLinks({ id, payload }: UIFieldServerProps) {
     id: bookingId,
     depth: 0,
   });
+  const startsAt = new Date(booking.startsAt);
+  const closesAt = roomClosesAt({
+    startsAt,
+    durationMin: booking.durationMin,
+  });
+  const closed = hasPassed(closesAt);
   const clientUrl = sessionRoomUrl(
     {
       id: booking.id,
-      startsAt: new Date(booking.startsAt),
+      startsAt,
       durationMin: booking.durationMin,
       locale: booking.locale,
     },
@@ -48,6 +60,13 @@ export async function SessionRoomLinks({ id, payload }: UIFieldServerProps) {
         Every booking has its own session room with your notes and music. You
         control the music; a pause by you or the client pauses it for both.
       </p>
+      {closed ? (
+        <p style={{ margin: 0, fontWeight: 600 }}>
+          This session is over: the client&apos;s link stopped working on{" "}
+          {closesAt.toUTCString()} (2 hours after the session ended). You can
+          still open the room yourself.
+        </p>
+      ) : null}
       <div>
         <a
           className="btn btn--style-primary btn--size-small"
