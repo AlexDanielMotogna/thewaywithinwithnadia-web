@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { z } from "zod";
 import { cn } from "@/lib/cn";
+import { ADJUST_RAMP_MS, createVolumeRamp } from "@/lib/volume-ramp";
 import { Button, Icon } from "@/ui";
 import {
   positionAt,
@@ -38,6 +39,9 @@ type Connection = "connecting" | "live" | "reconnecting";
 /** Re-align with the shared position when this far off (seconds). */
 const MAX_DRIFT_SEC = 1.5;
 const RESYNC_MS = 5_000;
+// Pausing or starting mid-wave clicks: always fade around it.
+const FADE_IN_MS = 400;
+const FADE_OUT_MS = 300;
 
 const ROUND =
   "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors duration-fast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:opacity-40";
@@ -59,6 +63,12 @@ export function RoomPlayer({ bookingId, token, role, tracks }: Props) {
   const [failed, setFailed] = useState(false);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(0.8);
+  const [ramp] = useState(createVolumeRamp);
+  // Read inside async callbacks, where state would be stale.
+  const level = useRef({ muted: false, volume: 0.8 });
+  const remoteRef = useRef<Remote | null>(null);
+  const fadingOut = useRef(false);
+  const syncRef = useRef<() => void>(() => undefined);
 
   const endpoint = `/api/session-room/${String(bookingId)}?token=${encodeURIComponent(token)}`;
   const isHost = role === "host";
@@ -105,29 +115,61 @@ export function RoomPlayer({ bookingId, token, role, tracks }: Props) {
     const track = tracks[remote.state.trackIndex];
     if (!track) return;
     if (loadedSrc.current !== track.url) {
+      ramp.stop();
+      fadingOut.current = false;
       el.src = track.url;
       loadedSrc.current = track.url;
     }
     const target = positionAt(remote.state, Date.now() + remote.clockOffset);
+    const audible = level.current.muted ? 0 : level.current.volume;
     if (remote.state.playing) {
+      if (fadingOut.current) {
+        // Play pressed again while the pause was still fading: come back.
+        fadingOut.current = false;
+        ramp.to(el, audible, FADE_IN_MS);
+      }
       if (Math.abs(el.currentTime - target) > MAX_DRIFT_SEC) {
         el.currentTime = target;
       }
       if (el.paused) {
+        el.volume = 0;
+        el.muted = level.current.muted;
         el.play().then(
           () => {
             setBlocked(false);
+            if (!remoteRef.current?.state.playing) {
+              el.pause();
+              return;
+            }
+            ramp.to(
+              el,
+              level.current.muted ? 0 : level.current.volume,
+              FADE_IN_MS,
+            );
           },
           () => {
             setBlocked(true);
           },
         );
       }
-    } else {
-      el.pause();
-      if (Math.abs(el.currentTime - target) > 0.25) el.currentTime = target;
+    } else if (!el.paused) {
+      if (fadingOut.current) return;
+      fadingOut.current = true;
+      ramp.to(el, 0, FADE_OUT_MS, () => {
+        fadingOut.current = false;
+        el.pause();
+        // Line up with the shared position once it is quiet.
+        syncRef.current();
+      });
+    } else if (Math.abs(el.currentTime - target) > 0.25) {
+      el.currentTime = target;
     }
-  }, [joined, remote, tracks]);
+  }, [joined, remote, ramp, tracks]);
+
+  useEffect(() => {
+    remoteRef.current = remote;
+    syncRef.current = sync;
+  }, [remote, sync]);
 
   useEffect(() => {
     sync();
@@ -142,12 +184,34 @@ export function RoomPlayer({ bookingId, token, role, tracks }: Props) {
     };
   }, [joined, state?.playing, sync]);
 
+  // Mute and volume glide; only a playing element needs the ramp.
   useEffect(() => {
+    level.current = { muted, volume };
     const el = audioRef.current;
-    if (!el) return;
-    el.muted = muted;
-    el.volume = volume;
-  }, [muted, volume]);
+    if (!el || fadingOut.current) return;
+    if (el.paused) {
+      el.muted = muted;
+      return;
+    }
+    if (muted) {
+      ramp.to(el, 0, ADJUST_RAMP_MS, () => {
+        el.muted = true;
+      });
+    } else {
+      if (el.muted) {
+        el.volume = 0;
+        el.muted = false;
+      }
+      ramp.to(el, volume, ADJUST_RAMP_MS);
+    }
+  }, [muted, volume, ramp]);
+
+  useEffect(
+    () => () => {
+      ramp.stop();
+    },
+    [ramp],
+  );
 
   const send = useCallback(
     async (command: RoomCommand) => {
@@ -223,7 +287,7 @@ export function RoomPlayer({ bookingId, token, role, tracks }: Props) {
                 loadedSrc.current = current.url;
                 el.muted = true;
                 const restore = () => {
-                  el.muted = muted;
+                  el.muted = level.current.muted;
                 };
                 el.play().then(() => {
                   if (!remote?.state.playing) el.pause();

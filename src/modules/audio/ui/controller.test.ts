@@ -188,6 +188,48 @@ describe("music controller", () => {
     expect(audio.volume).toBe(0.5);
   });
 
+  it("fades out before muting and back in after unmuting", async () => {
+    const { controller, audios } = setup();
+    controller.setSource("/track.mp3");
+    controller.play();
+    const audio = audios[0];
+    if (!audio) throw new Error("no audio");
+    await audio.allowPlay();
+    vi.advanceTimersByTime(1000);
+
+    controller.setMuted(true);
+    expect(audio.muted).toBe(false);
+    vi.advanceTimersByTime(60);
+    expect(audio.volume).toBeGreaterThan(0);
+    expect(audio.volume).toBeLessThan(0.5);
+    vi.advanceTimersByTime(60);
+    expect(audio.volume).toBe(0);
+    expect(audio.muted).toBe(true);
+
+    controller.setMuted(false);
+    expect(audio.muted).toBe(false);
+    expect(audio.volume).toBe(0);
+    vi.advanceTimersByTime(120);
+    expect(audio.volume).toBe(0.5);
+  });
+
+  it("glides to a new volume instead of jumping", async () => {
+    const { controller, audios } = setup();
+    controller.setSource("/track.mp3");
+    controller.play();
+    const audio = audios[0];
+    if (!audio) throw new Error("no audio");
+    await audio.allowPlay();
+    vi.advanceTimersByTime(1000);
+
+    controller.setVolume(1);
+    expect(audio.volume).toBe(0.5);
+    vi.advanceTimersByTime(60);
+    expect(audio.volume).toBeCloseTo(0.75);
+    vi.advanceTimersByTime(60);
+    expect(audio.volume).toBe(1);
+  });
+
   it("stores mute and volume only when the visitor changes them", () => {
     const storage = new MemoryStorage();
     const { controller } = setup(storage);

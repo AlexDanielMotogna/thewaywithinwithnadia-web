@@ -6,6 +6,7 @@ import {
   serializeMusicPreferences,
   type MusicPreferences,
 } from "@/modules/audio/domain/preferences";
+import { ADJUST_RAMP_MS, createVolumeRamp } from "@/lib/volume-ramp";
 
 /**
  * Background music, held OUTSIDE React (ENGINEERING.md §7.4): one audio
@@ -56,8 +57,6 @@ export type MusicController = {
   setVolume(volume: number): void;
 };
 
-const FADE_STEP_MS = 50;
-
 export function createMusicController(deps: {
   createAudio: () => AudioLike;
   storage: StorageLike | null;
@@ -71,7 +70,7 @@ export function createMusicController(deps: {
   let state: MusicState = { status: "idle", ...prefs };
   let audio: AudioLike | null = null;
   let source: string | null = null;
-  let fadeTimer: ReturnType<typeof setInterval> | null = null;
+  const ramp = createVolumeRamp();
   // Bumped by every play/pause so a slow play() promise or a running
   // fade-out never overrides a newer choice.
   let generation = 0;
@@ -97,36 +96,8 @@ export function createMusicController(deps: {
     }
   }
 
-  function stopFade() {
-    if (fadeTimer !== null) clearInterval(fadeTimer);
-    fadeTimer = null;
-  }
-
-  function fadeTo(
-    el: AudioLike,
-    target: number,
-    ms: number,
-    done?: () => void,
-  ) {
-    stopFade();
-    const steps = Math.max(1, Math.round(ms / FADE_STEP_MS));
-    if (ms <= 0) {
-      el.volume = target;
-      done?.();
-      return;
-    }
-    const start = el.volume;
-    let step = 0;
-    fadeTimer = setInterval(() => {
-      step += 1;
-      el.volume = clampVolume(start + (target - start) * (step / steps));
-      if (step >= steps) {
-        stopFade();
-        el.volume = target;
-        done?.();
-      }
-    }, FADE_STEP_MS);
-  }
+  const stopFade = ramp.stop;
+  const fadeTo = ramp.to;
 
   function ensureAudio(): AudioLike | null {
     if (source === null) return null;
@@ -216,15 +187,28 @@ export function createMusicController(deps: {
       else play();
     },
     setMuted(muted) {
-      if (audio) audio.muted = muted;
+      const el = audio;
+      if (el && state.status === "playing") {
+        // Fade around the switch: flipping `muted` mid-wave clicks.
+        if (muted) {
+          fadeTo(el, 0, ADJUST_RAMP_MS, () => {
+            el.muted = true;
+          });
+        } else {
+          el.volume = 0;
+          el.muted = false;
+          fadeTo(el, state.volume, ADJUST_RAMP_MS);
+        }
+      } else if (el) {
+        el.muted = muted;
+      }
       setState({ muted });
       persist();
     },
     setVolume(volume) {
       const next = clampVolume(volume);
-      if (audio && state.status === "playing") {
-        stopFade();
-        audio.volume = next;
+      if (audio && state.status === "playing" && !state.muted) {
+        fadeTo(audio, next, ADJUST_RAMP_MS);
       }
       setState({ volume: next });
       persist();
