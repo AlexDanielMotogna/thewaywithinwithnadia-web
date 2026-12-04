@@ -25,7 +25,12 @@ export function LanguageSwitcher() {
       }
       return;
     }
-    router.replace(pathname, { locale: loc });
+    // Keep the query: private links (session room, manage booking) carry
+    // their token there.
+    const query = Object.fromEntries(
+      new URLSearchParams(window.location.search),
+    );
+    router.replace({ pathname, query }, { locale: loc });
   }
 
   return (

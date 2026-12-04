@@ -21,6 +21,7 @@ export const routing = defineRouting({
     "/book": "/book",
     "/book/manage": "/book/manage",
     "/book/[service]": "/book/[service]",
+    "/session": "/session",
     "/impressum": { en: "/imprint", de: "/impressum" },
     "/datenschutz": { en: "/privacy", de: "/datenschutz" },
   },

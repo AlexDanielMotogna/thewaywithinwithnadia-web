@@ -14,11 +14,13 @@ import { Enquiries } from "@/payload/collections/Enquiries";
 import { Media } from "@/payload/collections/Media";
 import { Pages } from "@/payload/collections/Pages";
 import { Services } from "@/payload/collections/Services";
+import { Tracks } from "@/payload/collections/Tracks";
 import { Users } from "@/payload/collections/Users";
 import { BookingPage } from "@/payload/globals/BookingPage";
 import { BookingSettings } from "@/payload/globals/BookingSettings";
 import { CalendarConnection } from "@/payload/globals/CalendarConnection";
 import { Navigation } from "@/payload/globals/Navigation";
+import { SessionRoomSettings } from "@/payload/globals/SessionRoomSettings";
 import { SiteSettings } from "@/payload/globals/SiteSettings";
 import { processBookingSideEffectsTask } from "@/payload/jobs/process-booking-side-effects";
 import { notifyBookingCancelledTask } from "@/payload/jobs/notify-booking-cancelled";
@@ -39,7 +41,7 @@ const hasS3Credentials =
 const plugins: Plugin[] = hasS3Credentials
   ? [
       s3Storage({
-        collections: { [Media.slug]: true },
+        collections: { [Media.slug]: true, [Tracks.slug]: true },
         bucket: process.env.S3_BUCKET ?? "",
         config: {
           endpoint: process.env.S3_ENDPOINT ?? "",
@@ -77,6 +79,7 @@ export default buildConfig({
     AvailabilityExceptions,
     Enquiries,
     ContactMessages,
+    Tracks,
   ],
   globals: [
     SiteSettings,
@@ -84,6 +87,7 @@ export default buildConfig({
     BookingPage,
     BookingSettings,
     CalendarConnection,
+    SessionRoomSettings,
   ],
   plugins,
   // ENGINEERING.md §5.5 — booking side effects (calendar + confirmation

@@ -76,6 +76,7 @@ export interface Config {
     "availability-exceptions": AvailabilityException;
     enquiries: Enquiry;
     "contact-messages": ContactMessage;
+    tracks: Track;
     "payload-kv": PayloadKv;
     "payload-jobs": PayloadJob;
     "payload-locked-documents": PayloadLockedDocument;
@@ -96,6 +97,7 @@ export interface Config {
     enquiries: EnquiriesSelect<false> | EnquiriesSelect<true>;
     "contact-messages":
       ContactMessagesSelect<false> | ContactMessagesSelect<true>;
+    tracks: TracksSelect<false> | TracksSelect<true>;
     "payload-kv": PayloadKvSelect<false> | PayloadKvSelect<true>;
     "payload-jobs": PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     "payload-locked-documents":
@@ -120,6 +122,7 @@ export interface Config {
     "booking-page": BookingPage;
     "booking-settings": BookingSetting;
     "calendar-connection": CalendarConnection;
+    "session-room-settings": SessionRoomSetting;
   };
   globalsSelect: {
     "site-settings": SiteSettingsSelect<false> | SiteSettingsSelect<true>;
@@ -129,6 +132,8 @@ export interface Config {
       BookingSettingsSelect<false> | BookingSettingsSelect<true>;
     "calendar-connection":
       CalendarConnectionSelect<false> | CalendarConnectionSelect<true>;
+    "session-room-settings":
+      SessionRoomSettingsSelect<false> | SessionRoomSettingsSelect<true>;
   };
   locale: "en" | "de";
   widgets: {
@@ -538,8 +543,43 @@ export interface Booking {
    */
   priceAmount?: number | null;
   currency?: string | null;
+  /**
+   * Shown to the client in the session room (e.g. what to prepare).
+   */
+  roomNotes?: string | null;
+  /**
+   * Leave empty to use the default playlist (Globals → Session room).
+   */
+  roomPlaylist?: (number | Track)[] | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * Music for the session rooms. Only upload tracks you are allowed to play to clients.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tracks".
+ */
+export interface Track {
+  id: number;
+  title: string;
+  artist?: string | null;
+  /**
+   * Where the track comes from and its licence (LEGAL.md §9). Not shown to clients.
+   */
+  source?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * Recurring weekly availability windows, in business local time.
@@ -783,6 +823,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: "contact-messages";
         value: number | ContactMessage;
+      } | null)
+    | ({
+        relationTo: "tracks";
+        value: number | Track;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1038,6 +1082,8 @@ export interface BookingsSelect<T extends boolean = true> {
   notes?: T;
   priceAmount?: T;
   currency?: T;
+  roomNotes?: T;
+  roomPlaylist?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1097,6 +1143,27 @@ export interface ContactMessagesSelect<T extends boolean = true> {
   status?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tracks_select".
+ */
+export interface TracksSelect<T extends boolean = true> {
+  title?: T;
+  artist?: T;
+  source?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1292,6 +1359,23 @@ export interface CalendarConnection {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "session-room-settings".
+ */
+export interface SessionRoomSetting {
+  id: number;
+  /**
+   * Played in every session room, in this order, unless the booking has its own playlist.
+   */
+  defaultPlaylist?: (number | Track)[] | null;
+  /**
+   * Short text every client sees at the top of the session room.
+   */
+  welcome?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -1389,6 +1473,17 @@ export interface CalendarConnectionSelect<T extends boolean = true> {
   connectedAt?: T;
   calendarId?: T;
   refreshTokenSealed?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "session-room-settings_select".
+ */
+export interface SessionRoomSettingsSelect<T extends boolean = true> {
+  defaultPlaylist?: T;
+  welcome?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

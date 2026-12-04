@@ -1,7 +1,15 @@
 import type { CollectionConfig } from "payload";
+import {
+  revalidateSiteAfterChange,
+  revalidateSiteAfterDelete,
+} from "@/payload/hooks/revalidate-site";
 
 export const Media: CollectionConfig = {
   slug: "media",
+  hooks: {
+    afterChange: [revalidateSiteAfterChange],
+    afterDelete: [revalidateSiteAfterDelete],
+  },
   access: {
     read: () => true,
     create: ({ req }) => Boolean(req.user),

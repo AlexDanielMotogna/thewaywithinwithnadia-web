@@ -279,3 +279,9 @@ Each entry: what happened, root cause, the fix, and the rule going forward.
 - **What happened:** the first axe-core run in E2E reported `color-contrast` (serious) on `/en/book`, `/en` and `/en/contact`: `text-charcoal/60` on ivory is 3.98:1, below the 4.5:1 required for normal text (WCAG 1.4.3, LEGAL.md §3.2).
 - **Fix:** all muted text uses `text-charcoal/70` (5.40:1 on ivory, 5.15:1 on ivory-dark). Booking flow, slot picker, footer, language switcher, contact/enquiry forms, `FormField` hint.
 - **Rule going forward:** don't go below `/70` for charcoal text on the ivory backgrounds; axe in E2E fails the build on serious/critical violations.
+
+### 2026-11-20 — Local `next start` sent production booking emails with `localhost` links
+
+- **What happened:** a client confirmation from the Railway site linked to `http://localhost:3000/...`. A local `next start` (running since 2026-11-17) shared the production Supabase database and had the Resend key in `.env.local`. Payload's job cron runs in every app process, so whichever process polled first ran the booking job, with its own `NEXT_PUBLIC_SITE_URL`. `payload_jobs_log` showed both `/app/.next/...` (Railway) and `file:///C:/Users/...` (local) stack traces for the same job.
+- **Also found:** online confirmations said the video link "will be sent separately", but nothing ever sent it when Google failed (events are created with `sendUpdates=none`). Fixed: online confirmations now wait up to `MEETING_LINK_WAIT_MIN` for the Meet link, then go out without it and Nadia gets a "Video link missing" email.
+- **Rule going forward:** never run a local app process (dev or start) against the production database while it has real email/calendar credentials. Use a separate dev database (PENDING.md #38). When an email or calendar side effect looks wrong, check `payload_jobs_log` for which process ran the job.

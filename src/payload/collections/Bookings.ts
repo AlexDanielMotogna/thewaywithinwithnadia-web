@@ -113,5 +113,40 @@ export const Bookings: CollectionConfig = {
       admin: { description: "Snapshot of the price at booking time." },
     },
     { name: "currency", type: "text", defaultValue: "EUR" },
+    // Phase 11 — every booking has a session room with music.
+    {
+      type: "collapsible",
+      label: "Session room",
+      admin: { initCollapsed: false },
+      fields: [
+        {
+          name: "roomLinks",
+          type: "ui",
+          admin: {
+            components: {
+              Field: "@/payload/components/SessionRoomLinks#SessionRoomLinks",
+            },
+          },
+        },
+        {
+          name: "roomNotes",
+          type: "textarea",
+          admin: {
+            description:
+              "Shown to the client in the session room (e.g. what to prepare).",
+          },
+        },
+        {
+          name: "roomPlaylist",
+          type: "relationship",
+          relationTo: "tracks",
+          hasMany: true,
+          admin: {
+            description:
+              "Leave empty to use the default playlist (Globals → Session room).",
+          },
+        },
+      ],
+    },
   ],
 };

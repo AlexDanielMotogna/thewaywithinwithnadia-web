@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   clientCancellationEmail,
   clientConfirmationEmail,
+  ownerMeetingLinkMissingEmail,
   ownerNewBookingEmail,
   type BookingEmailFacts,
 } from "@/modules/booking/application/booking-emails";
@@ -25,6 +26,7 @@ const facts: BookingEmailFacts = {
 
 const base = {
   manageUrl: "https://site.test/en/book/manage?token=abc",
+  roomUrl: "https://site.test/en/session?token=room",
   changeNoticeHours: 0,
   ownerEmail: "hello@site.test",
 };
@@ -42,6 +44,11 @@ describe("clientConfirmationEmail", () => {
     expect(mail.to).toBe("anna@example.com");
     expect(mail.text).toContain(base.manageUrl);
     expect(mail.replyTo).toBe("hello@site.test");
+  });
+
+  it("includes the session room link", () => {
+    const mail = clientConfirmationEmail({ facts, ...base });
+    expect(mail.text).toContain(base.roomUrl);
   });
 
   it("does not mention a price when the service is free", () => {
@@ -111,5 +118,20 @@ describe("other booking emails", () => {
     expect(mail.replyTo).toBe("anna@example.com");
     expect(mail.subject).toBe("New booking: Meditation — Anna");
     expect(mail.text).toContain("+43 1 234");
+  });
+
+  it("tells Nadia to send the video link herself when Google never provided one", () => {
+    const mail = ownerMeetingLinkMissingEmail({
+      facts: { ...facts, mode: "online", locale: "de" },
+      ownerEmail: "hello@site.test",
+      adminUrl: "https://site.test/admin/collections/bookings/1",
+    });
+    expect(mail.to).toBe("hello@site.test");
+    expect(mail.replyTo).toBe("anna@example.com");
+    expect(mail.subject).toBe("Video link missing: Meditation — Anna");
+    expect(mail.text).toContain("anna@example.com");
+    expect(mail.text).toContain(
+      "https://site.test/admin/collections/bookings/1",
+    );
   });
 });

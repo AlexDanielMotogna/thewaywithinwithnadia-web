@@ -22,6 +22,8 @@ vi.mock("server-only", () => ({}));
 
 type WriteValidatedBooking =
   typeof import("@/modules/booking/application/write-validated-booking").writeValidatedBooking;
+type ProcessBookingSideEffects =
+  typeof import("@/modules/booking/application/process-booking-side-effects").processBookingSideEffects;
 
 // See booking-concurrency.test.ts: bridges Payload's migrate() typing.
 interface RunnableMigration {
@@ -33,6 +35,7 @@ interface RunnableMigration {
 let container: StartedPostgreSqlContainer;
 let payload: Payload;
 let writeValidatedBooking: WriteValidatedBooking;
+let processBookingSideEffects: ProcessBookingSideEffects;
 let serviceId: number;
 let owner: User;
 
@@ -40,6 +43,9 @@ beforeAll(async () => {
   container = await new PostgreSqlContainer("postgres:17-alpine").start();
   process.env.DATABASE_URL = container.getConnectionUri();
   process.env.PAYLOAD_SECRET = "integration-test-secret";
+  // Console mailer and the not-connected (fake) calendar, which never
+  // returns a Meet link: the "Google never provided one" case.
+  delete process.env.RESEND_API_KEY;
 
   const { getPayload } = await import("payload");
   const { default: config } = await import("@payload-config");
@@ -52,6 +58,8 @@ beforeAll(async () => {
 
   ({ writeValidatedBooking } =
     await import("@/modules/booking/application/write-validated-booking"));
+  ({ processBookingSideEffects } =
+    await import("@/modules/booking/application/process-booking-side-effects"));
 
   const service = await payload.create({
     collection: "services",
@@ -243,5 +251,69 @@ describe("Bookings hooks queue the side-effect jobs (real Postgres)", () => {
         input: { bookingId: booking.id, calendarEventId: "evt-deleted" },
       },
     ]);
+  });
+});
+
+describe("online confirmation waits for the video link (real Postgres)", () => {
+  async function onlineBooking(startsAt: string) {
+    return payload.create({
+      collection: "bookings",
+      data: {
+        clientName: "Online client",
+        clientEmail: "online@test.invalid",
+        service: serviceId,
+        startsAt,
+        durationMin: 60,
+        bufferMin: 15,
+        mode: "online",
+        locale: "en",
+        status: "confirmed",
+        currency: "EUR",
+      },
+    });
+  }
+
+  async function confirmationSentAt(id: number) {
+    const booking = await payload.findByID({ collection: "bookings", id });
+    return booking.confirmationSentAt ?? null;
+  }
+
+  it("holds the confirmation while the Meet link is missing, and retries", async () => {
+    const booking = await onlineBooking("2099-07-08T07:00:00.000Z");
+
+    await expect(
+      processBookingSideEffects({ bookingId: booking.id, notifyOwner: true }),
+    ).rejects.toThrow("confirmation waiting for the video link");
+    expect(await confirmationSentAt(booking.id)).toBeNull();
+  });
+
+  it("sends the confirmation without the link once the wait is over", async () => {
+    const booking = await onlineBooking("2099-07-15T07:00:00.000Z");
+    const elevenMinutesLater = new Date(
+      new Date(booking.createdAt).getTime() + 11 * 60_000,
+    );
+
+    vi.useFakeTimers({ toFake: ["Date"], now: elevenMinutesLater });
+    try {
+      await processBookingSideEffects({
+        bookingId: booking.id,
+        notifyOwner: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(await confirmationSentAt(booking.id)).not.toBeNull();
+  });
+
+  it("confirms an in-person session straight away", async () => {
+    const booking = await adminBooking("2099-07-22T07:00:00.000Z");
+
+    await processBookingSideEffects({
+      bookingId: booking.id,
+      notifyOwner: false,
+    });
+
+    expect(await confirmationSentAt(booking.id)).not.toBeNull();
   });
 });

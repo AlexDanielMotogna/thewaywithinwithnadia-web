@@ -11,6 +11,7 @@ import * as migration_20261028_214004_calendar_connection from "./20261028_21400
 import * as migration_20261109_214926_booking_self_service from "./20261109_214926_booking_self_service";
 import * as migration_20261109_233339_booking_page from "./20261109_233339_booking_page";
 import * as migration_20261111_200113_site_redesign_blocks from "./20261111_200113_site_redesign_blocks";
+import * as migration_20261204_152213_session_room from "./20261204_152213_session_room";
 
 export const migrations = [
   {
@@ -77,5 +78,10 @@ export const migrations = [
     up: migration_20261111_200113_site_redesign_blocks.up,
     down: migration_20261111_200113_site_redesign_blocks.down,
     name: "20261111_200113_site_redesign_blocks",
+  },
+  {
+    up: migration_20261204_152213_session_room.up,
+    down: migration_20261204_152213_session_room.down,
+    name: "20261204_152213_session_room",
   },
 ];

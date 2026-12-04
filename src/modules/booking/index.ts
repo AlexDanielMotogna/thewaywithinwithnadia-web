@@ -28,3 +28,19 @@ export {
   type ManagedBooking,
 } from "@/modules/booking/application/client-self-service";
 export { ManageBooking } from "@/modules/booking/ui/manage-booking";
+export {
+  handleRoomCommand,
+  handleRoomEvents,
+} from "@/modules/booking/application/session-room-http";
+export {
+  authorizeRoom,
+  enterSessionRoom,
+  loadSessionRoom,
+  type SessionRoomView,
+} from "@/modules/booking/application/session-room";
+export {
+  hostRoomUrl,
+  sessionRoomUrl,
+} from "@/modules/booking/application/booking-links";
+export { getTokenSecret } from "@/modules/booking/infrastructure/get-token-secret";
+export { SessionRoom } from "@/modules/booking/ui/session-room";

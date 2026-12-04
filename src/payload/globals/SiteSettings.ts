@@ -1,7 +1,11 @@
 import type { GlobalConfig } from "payload";
+import { revalidateSiteAfterChange } from "@/payload/hooks/revalidate-site";
 
 export const SiteSettings: GlobalConfig = {
   slug: "site-settings",
+  hooks: {
+    afterChange: [revalidateSiteAfterChange],
+  },
   access: {
     read: () => true,
     update: ({ req }) => Boolean(req.user),
