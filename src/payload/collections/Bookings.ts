@@ -39,7 +39,22 @@ export const Bookings: CollectionConfig = {
       relationTo: "services",
       required: true,
     },
-    { name: "startsAt", type: "date", required: true },
+    {
+      name: "startsAt",
+      type: "date",
+      required: true,
+      admin: {
+        // Payload's default picker is day-only: the time could not be set.
+        date: {
+          pickerAppearance: "dayAndTime",
+          timeIntervals: 15,
+          displayFormat: "d MMM yyyy, HH:mm",
+        },
+        description:
+          "Shown in your browser's timezone. Changing it moves the Google " +
+          "Calendar event too.",
+      },
+    },
     {
       name: "durationMin",
       type: "number",
